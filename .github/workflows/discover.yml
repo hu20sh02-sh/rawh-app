@@ -1,16 +1,25 @@
 name: Discover Complex audio links
 on: workflow_dispatch
+permissions:
+  contents: write
 jobs:
   discover:
     runs-on: ubuntu-latest
     steps:
-      - name: List download links
+      - uses: actions/checkout@v4
+      - name: Collect pages and links
         run: |
-          for u in https://qurancomplex.gov.sa/en/category/moratal https://qurancomplex.gov.sa/category/moratal; do
-            echo "=== $u"
-            curl -sL -A "Mozilla/5.0" "$u" -o page.html; wc -c page.html
-            grep -oiE 'href="[^"]+"' page.html | sed 's/href=//I;s/"//g' | grep -iE 'zip|rar|mp3|download|moratal|\?p=' | sort -u | head -100
+          mkdir -p discovery && cd discovery
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64)"
+          curl -sL -A "$UA" https://qurancomplex.gov.sa/en/category/moratal -o en.html || true
+          curl -sL -A "$UA" https://qurancomplex.gov.sa/category/moratal -o ar.html || true
+          cat en.html ar.html | grep -oiE 'href="[^"]+"' | sed 's/href=//I;s/"//g' | sort -u > links.txt
+          for p in $(grep -iE 'qurancomplex.gov.sa/(en/)?(\?p=|moratal/)' links.txt | head -15); do
+            echo "=== $p" >> sub.txt
+            curl -sL -A "$UA" "$p" | grep -oiE '(href|src)="[^"]+"' | grep -iE '\.(zip|rar|mp3)|download|audio' | sort -u >> sub.txt
           done
-          for p in $(grep -oiE 'href="https://qurancomplex.gov.sa[^"]*\?p=[0-9]+[^"]*"' page.html | sed 's/href=//I;s/"//g' | sort -u | head -12); do
-            echo "=== $p"; curl -sL -A "Mozilla/5.0" "$p" | grep -oiE 'href="[^"]+\.(zip|rar|mp3)[^"]*"' | sort -u | head -20
-          done
+          ls -la
+      - name: Commit
+        run: |
+          git config user.name "rawh-bot"; git config user.email "rawh@users.noreply.github.com"
+          git add discovery && git commit -m "discovery results" && git push
