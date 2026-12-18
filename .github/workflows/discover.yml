@@ -1,0 +1,16 @@
+name: Discover Complex audio links
+on: workflow_dispatch
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List download links
+        run: |
+          for u in https://qurancomplex.gov.sa/en/category/moratal https://qurancomplex.gov.sa/category/moratal; do
+            echo "=== $u"
+            curl -sL -A "Mozilla/5.0" "$u" -o page.html; wc -c page.html
+            grep -oiE 'href="[^"]+"' page.html | sed 's/href=//I;s/"//g' | grep -iE 'zip|rar|mp3|download|moratal|\?p=' | sort -u | head -100
+          done
+          for p in $(grep -oiE 'href="https://qurancomplex.gov.sa[^"]*\?p=[0-9]+[^"]*"' page.html | sed 's/href=//I;s/"//g' | sort -u | head -12); do
+            echo "=== $p"; curl -sL -A "Mozilla/5.0" "$p" | grep -oiE 'href="[^"]+\.(zip|rar|mp3)[^"]*"' | sort -u | head -20
+          done
